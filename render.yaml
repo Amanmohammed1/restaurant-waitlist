@@ -1,0 +1,19 @@
+# One small service with a built-in database on its own disk. Good for demos and a first pilot.
+services:
+  - type: web
+    name: restaurant-waitlist
+    runtime: docker
+    plan: 0.5c-512mb
+    region: singapore
+    healthCheckPath: /healthz
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: APP_SECRET
+        generateValue: true
+      - key: WHATSAPP_VERIFY_TOKEN
+        generateValue: true
+      - key: WHATSAPP_APP_SECRET
+        sync: false

@@ -1,0 +1,44 @@
+# Runs the app with Postgres on your own server. See "Your own server" in README.md.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports: ["${HTTP_PORT:-3000}:3000"]
+    environment:
+      DATABASE_URL: postgres://waitlist:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/waitlist
+      APP_SECRET: ${APP_SECRET:?Set APP_SECRET in .env}
+      PUBLIC_URL: ${DOMAIN:+https://${DOMAIN}}
+      ALLOW_SIGNUP: ${ALLOW_SIGNUP:-true}
+      ALLOW_DEMO: ${ALLOW_DEMO:-true}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+    depends_on:
+      db: { condition: service_healthy }
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: waitlist
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: waitlist
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U waitlist"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Gets an https certificate by itself. Starts with: docker compose --profile https up -d
+  https:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to app:3000
+    ports: ["80:80", "443:443"]
+    volumes: [caddy:/data]
+    depends_on: [app]
+
+volumes:
+  db:
+  caddy:
