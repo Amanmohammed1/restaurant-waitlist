@@ -17,7 +17,9 @@ interface Driver extends Tx {
 }
 
 /** External Postgres, for production and for more than one app instance. */
-function postgres(url: string): Driver {
+function postgres(address: string): Driver {
+  // Neon shows a pooled address first. Live updates (LISTEN) need the direct one.
+  const url = address.replace(/-pooler(?=\.[^/@]*neon\.tech)/, '');
   const pool = new pg.Pool({ connectionString: url, max: 10 });
   pool.on('error', e => console.error('Database connection error:', e.message));
   const wrap = (c: pg.Pool | pg.PoolClient): Tx => ({ query: async (sql, params) => (await c.query(sql, params as any[])).rows });
@@ -40,16 +42,18 @@ function postgres(url: string): Driver {
       }
     },
     async listen(channel, onMessage) {
+      let listener: pg.Client | undefined;
       const connect = async () => {
         const client = new pg.Client({ connectionString: url });
-        client.on('notification', n => onMessage(n.payload ?? ''));
         client.on('error', () => {});
-        client.on('end', () => !closed && setTimeout(() => connect().catch(() => {}), 1000));
         await client.connect();
         await client.query(`listen ${channel}`);
+        client.on('notification', n => onMessage(n.payload ?? ''));
+        client.on('end', reconnect);
         listener = client;
       };
-      let listener: pg.Client | undefined;
+      // Hosted databases restart now and then, so this keeps trying.
+      const reconnect = () => void (!closed && setTimeout(() => connect().catch(reconnect), 1000));
       await connect();
       closers.push(async () => listener?.end());
     },
@@ -93,6 +97,8 @@ export async function openDb(url = config.databaseUrl, dir: string | null = join
       await tx.query('select pg_advisory_xact_lock(724011)');
       const [role] = await tx.query(`select 1 from pg_roles where rolname = 'waitlist_app'`);
       if (!role) await tx.query('create role waitlist_app nologin');
+      // From Postgres 16 on, a role that is not a superuser needs this to switch to a role it made.
+      await tx.query('grant waitlist_app to current_user');
       await tx.query('grant usage on schema public to waitlist_app');
       await tx.query('grant select, insert, update, delete on all tables in schema public to waitlist_app');
       await tx.query('revoke all on users, members, sessions, pair_codes from waitlist_app');

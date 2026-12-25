@@ -67,11 +67,14 @@ export function useLive<T extends { now: number }>(path: string, stream = `${pat
       open();
     };
     open();
+    // Free hosting puts the app to sleep without new requests, and an open stream does not count as one.
+    const awake = setInterval(() => document.visibilityState === 'visible' && fetch('/healthz').catch(() => {}), 5 * 60_000);
     document.addEventListener('visibilitychange', wake);
     addEventListener('online', wake);
     return () => {
       stopped = true;
       clearTimeout(retry);
+      clearInterval(awake);
       source?.close();
       document.removeEventListener('visibilitychange', wake);
       removeEventListener('online', wake);

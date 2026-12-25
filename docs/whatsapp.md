@@ -6,7 +6,7 @@ Each restaurant connects its own WhatsApp Business number. You need the server o
 
 1. Create an app of type **Business** at [developers.facebook.com](https://developers.facebook.com) and add the **WhatsApp** product.
 2. Set `WHATSAPP_APP_SECRET` to the app secret (**App settings > Basic**).
-3. Set `WHATSAPP_VERIFY_TOKEN` to a long random text of your choice. Restart the server.
+3. Set `WHATSAPP_VERIFY_TOKEN` to a long random text of your choice. On Render, add both under **Environment**. Restart the server.
 4. In **WhatsApp > Configuration**, set the callback URL to `https://YOUR-ADDRESS/api/whatsapp/webhook`, enter the same verify token, and subscribe to **messages**.
 
 ## 2. Once per restaurant

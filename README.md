@@ -21,11 +21,16 @@ Open http://localhost:3000 and press **Try the demo**. To use tablets and phones
 
 ## Put it online
 
-### Render
+### Free, for demos: Render and Neon
 
-`render.yaml` describes the whole setup. In Render choose **New > Blueprint**, pick this repository, and confirm. It creates one paid web service with a 1 GB disk. The database runs inside the app, so there is nothing else to set up.
+Render runs the app. Neon keeps the data, because Render's free plan has no disk.
 
-The free plan does not work for this: it has no disk, so all data is lost when the service sleeps.
+1. At [neon.com](https://neon.com), create a project in the **Singapore** region. Press **Connect** and copy the connection string.
+2. In [Render](https://dashboard.render.com), choose **New > Blueprint** and pick this repository. Paste the connection string as `DATABASE_URL` and confirm.
+
+The app sleeps after 15 minutes without use. The next visit wakes it in about one minute, so open it shortly before a demo.
+
+For a real restaurant, change `plan: free` in `render.yaml` to a paid plan, so that the app never sleeps.
 
 ### Your own server
 
@@ -70,7 +75,7 @@ All are optional, except `APP_SECRET` when you use Postgres.
 
 | Variable | Meaning |
 |---|---|
-| `DATABASE_URL` | Postgres address. Without it the app uses a built-in database in `DATA_DIR`. |
+| `DATABASE_URL` | Postgres address, for example from Neon. Without it the app uses a built-in database in `DATA_DIR`. |
 | `DATA_DIR` | Folder for the built-in database. `/data` in Docker. |
 | `APP_SECRET` | Encrypts WhatsApp access tokens. Never change it later. |
 | `PUBLIC_URL` | The https address for QR codes and links. Render sets it by itself. |
