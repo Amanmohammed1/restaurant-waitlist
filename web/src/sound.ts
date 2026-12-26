@@ -3,6 +3,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 
 let audio: AudioContext | undefined;
 let quiet: ReturnType<typeof setTimeout>;
+let hush = () => {};
 const soundOn = () => audio?.state === 'running';
 
 export function allowSound() {
@@ -13,37 +14,45 @@ export function allowSound() {
   return audio.resume().catch(() => {});
 }
 
-/** A rising bell melody: start in seconds, pitch in hertz, length in seconds. */
-const MELODY = [
-  [0, 784, 0.9], [0.15, 1046.5, 0.9], [0.3, 1318.5, 0.9], [0.45, 1568, 1.1],
-  [0.85, 1318.5, 0.8], [1, 1568, 0.8], [1.15, 2093, 2], [1.15, 1318.5, 2], [1.15, 1046.5, 2],
+/** The ring, as a rising melody that ends in a trill: start in seconds, pitch in hertz, length in seconds. */
+const RISE = [1046.5, 1318.5, 1568, 2093, 1568, 2093];
+const RING = [
+  ...RISE.map((hz, i) => [i * 0.12, hz, 0.2]),
+  ...Array.from({ length: 14 }, (_, i) => [0.72 + i * 0.055, i % 2 ? 2093 : 2637, 0.09]),
 ];
-/** What makes a tone sound like a bell: pitch, loudness and length, each relative to the main tone. */
-const BELL = [[1, 1, 1], [2, 0.4, 0.6], [3.01, 0.18, 0.35], [5.4, 0.07, 0.15]];
+/** How far one ring lies from the next. */
+const EVERY = 1.65;
 
-/** Plays the melody once and returns its length in seconds. */
+/**
+ * Plays the ring twice, and returns a function that cuts it short. A page cannot turn up the phone's volume, so the ring itself is as loud as a phone can play:
+ * bright tones near 3 kHz, where small speakers and ears are strongest, pushed to the full level.
+ */
 export function melody(ctx: BaseAudioContext) {
-  const out = ctx.createDynamicsCompressor();
-  const [volume, echo, repeat] = [ctx.createGain(), ctx.createDelay(), ctx.createGain()];
-  volume.gain.value = 0.5;
-  echo.delayTime.value = 0.19;
-  repeat.gain.value = 0.28;
-  volume.connect(out).connect(ctx.destination);
-  volume.connect(echo).connect(repeat).connect(out);
-  repeat.connect(echo);
-  for (const [at, hz, length] of MELODY)
-    for (const [pitch, loud, long] of BELL) {
+  const [thin, bright, full] = [ctx.createBiquadFilter(), ctx.createBiquadFilter(), ctx.createWaveShaper()];
+  thin.type = 'highpass';
+  thin.frequency.value = 600;
+  bright.type = 'peaking';
+  bright.frequency.value = 3000;
+  bright.Q.value = 0.8;
+  bright.gain.value = 9;
+  full.curve = Float32Array.from({ length: 2049 }, (_, i) => 0.88 * Math.tanh((i / 1024 - 1) * 4));
+  full.oversample = '4x';
+  thin.connect(bright).connect(full).connect(ctx.destination);
+  for (const from of [0, EVERY])
+    for (const [at, hz, length] of RING) {
       const [osc, gain] = [ctx.createOscillator(), ctx.createGain()];
-      const start = ctx.currentTime + 0.02 + at;
-      osc.frequency.value = hz * pitch;
+      const start = ctx.currentTime + 0.02 + from + at;
+      osc.type = 'triangle';
+      osc.frequency.value = hz;
       gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(loud, start + 0.006);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + length * long);
-      osc.connect(gain).connect(volume);
+      gain.gain.exponentialRampToValueAtTime(0.9, start + 0.004);
+      gain.gain.setValueAtTime(0.9, start + length * 0.6);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+      osc.connect(gain).connect(thin);
       osc.start(start);
-      osc.stop(start + length * long);
+      osc.stop(start + length);
     }
-  return 3.2;
+  return () => full.disconnect();
 }
 
 export function chime() {
@@ -51,9 +60,9 @@ export function chime() {
   // An iPhone in silent mode plays page sounds only as "playback". That stops the guest's music, so it lasts only for the ring.
   const session = (navigator as { audioSession?: { type: string } }).audioSession;
   if (session) session.type = 'playback';
-  const seconds = melody(audio);
+  hush = melody(audio);
   clearTimeout(quiet);
-  if (session) quiet = setTimeout(() => (session.type = 'auto'), seconds * 1000 + 1500);
+  if (session) quiet = setTimeout(() => (session.type = 'auto'), 5000);
 }
 
 /** Rings for a minute while `on`. Returns whether the browser allows sound now. */
@@ -78,11 +87,12 @@ export function useBell(on: boolean) {
       navigator.vibrate?.([300, 120, 300, 120, 600]);
     };
     ring();
-    const t = setInterval(ring, 4000);
+    const t = setInterval(ring, 2 * EVERY * 1000);
     const end = setTimeout(() => clearInterval(t), 60_000);
     return () => {
       clearInterval(t);
       clearTimeout(end);
+      hush();
       navigator.vibrate?.(0);
     };
   }, [on, ready]);
