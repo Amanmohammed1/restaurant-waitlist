@@ -281,6 +281,18 @@ it('pushes changes to open screens within a moment', async () => {
   stop.abort();
 });
 
+it('stops quickly while screens are open', async () => {
+  const other = await start();
+  const b = other.browser();
+  await b.post('/api/demo');
+  const url = await other.app.listen({ port: 0, host: '127.0.0.1' });
+  const res = await fetch(`${url}/api/stream`, { headers: { cookie: b.cookie() } });
+  expect(res.status).toBe(200);
+  const at = Date.now();
+  await Promise.all([other.stop(), res.text()]);
+  expect(Date.now() - at).toBeLessThan(3000);
+});
+
 it('keeps a logo and a cover photo for each restaurant', async () => {
   const r = await restaurant();
   const png = Buffer.from('89504e470d0a1a0a', 'hex');

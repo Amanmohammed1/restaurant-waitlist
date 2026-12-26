@@ -53,7 +53,8 @@ export async function buildApp(db: Db, { webDir = resolve('dist/web') } = {}) {
   const app = Fastify({ trustProxy: true, bodyLimit: 512 * 1024, logger: config.production ? { level: 'warn' } : false });
   const live = new Live(db);
   await live.start();
-  app.addHook('onClose', () => live.stop());
+  // Closing waits for open connections, so the live screens are let go first. They reconnect by themselves.
+  app.addHook('preClose', async () => live.stop());
 
   await app.register(cookie);
   await app.register(rateLimit, { global: false, errorResponseBuilder: () => new AppError(429, 'Too many tries. Please wait a minute and try again.') });
