@@ -1,22 +1,25 @@
 /** The two pages a guest sees on their own phone: join, and the live place in the queue. */
 import { BellRing, Check } from 'lucide-react';
-import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { rangeText } from '../../../shared/engine.ts';
-import type { GuestView, JoinInfo } from '../../../shared/types.ts';
+import type { Brand, GuestView, JoinInfo } from '../../../shared/types.ts';
 import { api, clock, onColor, people, useLive, useNow, useStayAwake } from '../lib.ts';
+import { allowSound, chime, useBell } from '../sound.ts';
 import { Button, Choice, Field, Group, Loading, Sheet, SizePicker, Switch, useToast } from '../ui.tsx';
 
 const remembered = (slug: string) => `waitlist:${slug}`;
 
-function Frame({ name, color, full, children }: { name: string; color: string; full?: boolean; children: ReactNode }) {
+function Frame({ brand: { name, color, logo, cover }, full, children }: { brand: Brand; full?: boolean; children: ReactNode }) {
   useEffect(() => {
     document.title = name;
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', color);
   }, [name, color]);
   return (
     <div className={`guest ${full ? 'guest-full' : ''}`} style={{ '--brand': color, '--on-brand': onColor(color) } as CSSProperties}>
-      <header><strong>{name}</strong></header>
+      <header className={cover && !full ? 'has-cover' : undefined} style={cover && !full ? { backgroundImage: `url("${cover}")` } : undefined}>
+        {logo ? <img src={logo} alt={name} /> : <strong>{name}</strong>}
+      </header>
       <main>{children}</main>
     </div>
   );
@@ -52,11 +55,12 @@ export function Join({ slug }: { slug: string }) {
   }, [slug, go]);
 
   if (!info) return problem ? <Problem title="This page does not work" text={problem} /> : <Loading />;
-  if (!info.open) return <Frame name={info.name} color={info.color}><h1>The online waitlist is closed</h1><p>Please speak to the host at the front desk.</p></Frame>;
+  if (!info.open) return <Frame brand={info}><h1>The online waitlist is closed</h1><p>Please speak to the host at the front desk.</p></Frame>;
 
   const wait = info.waits[size];
   const join = async (e: FormEvent) => {
     e.preventDefault();
+    void allowSound();
     setBusy(true);
     setError('');
     try {
@@ -69,7 +73,7 @@ export function Join({ slug }: { slug: string }) {
     }
   };
   return (
-    <Frame name={info.name} color={info.color}>
+    <Frame brand={info}>
       <form className="form" onSubmit={join}>
         <div className="g-now"><span>Wait now for {people(size)}</span><b>{wait ? rangeText(wait) : 'The host will tell you'}</b></div>
         <SizePicker value={size} onChange={setSize} max={info.maxParty} />
@@ -94,12 +98,12 @@ export function Place({ slug, token }: { slug: string; token: string }) {
   const { data: v, online, error } = useLive<GuestView>(path);
   const [, go] = useLocation();
   const [open, setOpen] = useState<'more' | 'leave' | null>(null);
-  const [ring, setRing] = useState(false);
+  const [ring, setRing] = useState(true);
   const toast = useToast();
   const now = useNow();
   const status = v?.party.status;
   const waiting = status === 'waiting' || status === 'notified';
-  const bell = useBell(ring && status === 'notified' && !v?.party.onWay);
+  const soundReady = useBell(ring && status === 'notified' && !v?.party.onWay);
   useStayAwake(ring && waiting);
 
   useEffect(() => {
@@ -119,7 +123,7 @@ export function Place({ slug, token }: { slug: string; token: string }) {
   const left = (p.holdUntil ?? 0) - now;
 
   return (
-    <Frame name={outlet.name} color={outlet.color} full={status === 'notified'}>
+    <Frame brand={outlet} full={status === 'notified'}>
       {!online && <p className="g-offline" role="status">No connection. Reconnecting…</p>}
 
       {status === 'waiting' && (
@@ -145,8 +149,8 @@ export function Place({ slug, token }: { slug: string; token: string }) {
           {!p.notBefore && (
             <div className="g-ring">
               <BellRing size={22} />
-              <div><b>Ring this phone when ready</b><p className="sub">Keep this page open.</p></div>
-              <Switch label="Ring this phone when ready" on={ring} onChange={on => { setRing(on); if (on) bell(); }} />
+              <div><b>Ring this phone when ready</b><p className="sub">{ring && soundReady ? 'Keep this page open and the screen on.' : 'Tap to turn on the sound.'}</p></div>
+              <Switch label="Ring this phone when ready" on={ring && soundReady} onChange={on => { setRing(on); if (on) void allowSound().then(chime); }} />
             </div>
           )}
           <div className="g-actions">
@@ -212,40 +216,4 @@ function MoreTime({ delaysLeft, onClose, act }: { delaysLeft: number; onClose: (
       </div>
     </Sheet>
   );
-}
-
-/** Rings while `on`. Browsers allow sound only after a tap, so the returned function plays it once from the switch. */
-function useBell(on: boolean) {
-  const audio = useRef<AudioContext>(null);
-  const play = () => {
-    const ctx = (audio.current ??= new AudioContext());
-    ctx.resume();
-    [880, 1174.7, 1568].forEach((hz, i) => {
-      const [osc, gain] = [ctx.createOscillator(), ctx.createGain()];
-      const t = ctx.currentTime + i * 0.18;
-      osc.frequency.value = hz;
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(0.35, t + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.75);
-    });
-  };
-  useEffect(() => {
-    if (!on) return;
-    const ring = () => {
-      play();
-      navigator.vibrate?.([300, 120, 300]);
-    };
-    ring();
-    const t = setInterval(ring, 2500);
-    const end = setTimeout(() => clearInterval(t), 60_000);
-    return () => {
-      clearInterval(t);
-      clearTimeout(end);
-      navigator.vibrate?.(0);
-    };
-  }, [on]);
-  return play;
 }

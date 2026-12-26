@@ -1,5 +1,6 @@
-import { type FormEvent, useState } from 'react';
+import { type ChangeEvent, type FormEvent, useState } from 'react';
 import { useLocation } from 'wouter';
+import { type ImageKind, imageUrl } from '../../../shared/types.ts';
 import { api } from '../lib.ts';
 import { useStaff } from '../staff.tsx';
 import { Button, Field, Group, Sheet, Switch, useToast } from '../ui.tsx';
@@ -31,6 +32,10 @@ export function Restaurant() {
         </div>
       </Group>
       <div className="split">
+        <Picture kind="logo" label="Logo" width={600} />
+        <Picture kind="cover" label="Cover photo on guest pages" width={1400} />
+      </div>
+      <div className="split">
         <Field label="Time zone"><select value={outlet.timezone} onChange={e => save({ timezone: e.target.value })}>{[...new Set([outlet.timezone, ...ZONES])].map(z => <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>)}</select></Field>
         <Field label="Phone country code"><div className="phone"><span>+</span><input inputMode="numeric" value={code} maxLength={4} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} onBlur={() => (code ? code !== outlet.countryCode && save({ countryCode: code }) : setCode(outlet.countryCode))} /></div></Field>
       </div>
@@ -41,6 +46,45 @@ export function Restaurant() {
       </div>
       {password && <Password onClose={() => setPassword(false)} />}
     </div>
+  );
+}
+
+/** Makes the picture small in the browser first, so any photo from a phone works. */
+async function shrink(file: File, width: number, type: string) {
+  const img = new Image();
+  img.src = URL.createObjectURL(file);
+  await img.decode();
+  const scale = Math.min(1, width / img.width);
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = [img.width * scale, img.height * scale];
+  canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
+  URL.revokeObjectURL(img.src);
+  return canvas.toDataURL(type, 0.82).split(',')[1];
+}
+
+function Picture({ kind, label, width }: { kind: ImageKind; label: string; width: number }) {
+  const { state } = useStaff();
+  const toast = useToast();
+  const url = imageUrl(state.outlet, kind);
+  const bad = (text: string) => toast({ text, bad: true });
+  const pick = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const data = await shrink(file, width, kind === 'logo' ? 'image/png' : 'image/jpeg').catch(() => null);
+    if (!data) return bad('This file did not open. Please choose a PNG or JPEG picture.');
+    api('PUT', `/images/${kind}`, { data }).catch(x => bad(x.message));
+  };
+  return (
+    <Group label={label}>
+      <div className="picture">
+        <label className={`picture-${kind}`}>
+          {url ? <img src={url} alt="" /> : <span>Choose a picture</span>}
+          <input type="file" accept="image/*" aria-label={label} onChange={pick} />
+        </label>
+        {url && <Button kind="plain" onClick={() => api('DELETE', `/images/${kind}`).catch(x => bad(x.message))}>Remove</Button>}
+      </div>
+    </Group>
   );
 }
 

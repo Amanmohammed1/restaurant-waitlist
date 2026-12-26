@@ -148,11 +148,19 @@ create table if not exists whatsapp_tokens (
   language text not null default 'en'
 );
 
+create table if not exists images (
+  outlet_id uuid not null references outlets on delete cascade,
+  kind text not null check (kind in ('logo', 'cover')),
+  type text not null,
+  data bytea not null,
+  primary key (outlet_id, kind)
+);
+
 -- Row-level security: a query can only see the outlet that was set for its transaction.
 do $$
 declare t text;
 begin
-  foreach t in array array['areas', 'dining_tables', 'parties', 'table_claims', 'messages', 'events', 'whatsapp_tokens'] loop
+  foreach t in array array['areas', 'dining_tables', 'parties', 'table_claims', 'messages', 'events', 'whatsapp_tokens', 'images'] loop
     execute format('alter table %I enable row level security', t);
     execute format('alter table %I force row level security', t);
     execute format('drop policy if exists tenant on %I', t);

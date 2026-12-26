@@ -136,6 +136,7 @@ select { appearance: none; padding-right: 36px; background: var(--white) url("da
 .shell > main { flex: 1; min-height: 0; }
 .topbar { display: flex; align-items: center; gap: 20px; flex: none; height: var(--top); padding: 0 16px 0 20px; border-bottom: 1px solid var(--line); background: var(--white); }
 .brand { font-size: 1.0625rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 60px; }
+.brand-logo { flex: none; height: 40px; max-width: 150px; object-fit: contain; }
 .topbar nav { display: flex; gap: 4px; margin-right: auto; }
 .topbar nav a { display: flex; align-items: center; height: 44px; padding: 0 14px; border-radius: var(--r); color: var(--soft); font-weight: 600; text-decoration: none; }
 .topbar nav a svg { display: none; }
@@ -345,12 +346,19 @@ select { appearance: none; padding-right: 36px; background: var(--white) url("da
 .swatches { display: flex; flex-wrap: wrap; gap: 10px; }
 .swatches > * { width: 44px; height: 44px; border-radius: 50%; }
 .swatches button[aria-pressed='true'], .swatch-own[data-on='true'] { outline: 3px solid var(--ink); outline-offset: 3px; }
+.picture { display: flex; align-items: center; gap: 8px; }
+.picture label { position: relative; display: grid; place-items: center; flex: 1; height: 92px; overflow: hidden; border: 1px dashed var(--line); border-radius: var(--r); color: var(--soft); cursor: pointer; }
+.picture label:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
+.picture img { width: 100%; height: 92px; object-fit: cover; }
+.picture-logo img { padding: 8px; object-fit: contain; }
+.picture input { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: pointer; }
 .swatch-own { position: relative; overflow: hidden; cursor: pointer; background: conic-gradient(#c0392b, #d4a017, #2e8b57, #2563a8, #7d3c98, #c0392b); }
 .swatch-own input { position: absolute; inset: 0; opacity: 0; height: 100%; padding: 0; cursor: pointer; }
 
 .poster-page { display: flex; flex-wrap: wrap; gap: 32px; }
 .poster { container-type: inline-size; width: 340px; max-width: 100%; aspect-ratio: 210 / 297; text-align: center; border-radius: 4px; }
 .poster > div { display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 100%; padding: 11cqw 8cqw; }
+.poster img { height: 17cqw; max-width: 62cqw; padding: 2.4cqw 4cqw; border-radius: 3cqw; background: var(--white); object-fit: contain; }
 .poster strong { font-size: 6.5cqw; }
 .poster p { font-size: 13cqw; line-height: 1.08; font-weight: 700; letter-spacing: -0.02em; }
 .poster span { font-size: 5cqw; }
@@ -368,6 +376,10 @@ select { appearance: none; padding-right: 36px; background: var(--white) url("da
 /* ---------- Guest phone ---------- */
 .guest { min-height: 100dvh; display: flex; flex-direction: column; }
 .guest > header { padding: calc(16px + env(safe-area-inset-top)) 20px 16px; background: var(--brand); color: var(--on-brand); font-size: 1.125rem; text-align: center; }
+.guest > header img { display: block; height: 76px; max-width: 220px; margin: 0 auto; padding: 8px 14px; border-radius: 14px; background: var(--white); object-fit: contain; }
+.guest > header.has-cover { display: grid; align-items: end; min-height: 180px; margin-bottom: 38px; padding: 0 20px; background-position: center; background-size: cover; }
+.guest > header.has-cover img { transform: translateY(50%); box-shadow: 0 2px 12px rgb(0 0 0 / 0.25); }
+.guest > header.has-cover strong { padding-bottom: 14px; text-shadow: 0 1px 6px rgb(0 0 0 / 0.7); color: var(--white); }
 .guest > main { flex: 1; display: flex; flex-direction: column; gap: 22px; width: 100%; max-width: 480px; margin: 0 auto; padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); }
 .guest .btn-primary, .guest .sizes button[aria-pressed='true'] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
 .guest .choice button[aria-pressed='true'] { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }

@@ -280,3 +280,21 @@ it('pushes changes to open screens within a moment', async () => {
   expect(Date.now() - at).toBeLessThan(1000);
   stop.abort();
 });
+
+it('keeps a logo and a cover photo for each restaurant', async () => {
+  const r = await restaurant();
+  const png = Buffer.from('89504e470d0a1a0a', 'hex');
+  expect((await r.put('/api/images/logo', { data: Buffer.from('not a picture').toString('base64') })).status).toBe(400);
+  expect((await r.put('/api/images/other', { data: png.toString('base64') })).status).toBe(400);
+  expect((await ctx.browser().put('/api/images/logo', { data: png.toString('base64') })).status).toBe(401);
+  expect((await r.put('/api/images/logo', { data: png.toString('base64') })).status).toBe(200);
+  const { logo, cover } = (await r.get(`/api/q/${r.slug}`)).body;
+  expect(cover).toBeNull();
+  const picture = () => ctx.app.inject({ url: logo });
+  expect(await picture()).toMatchObject({ statusCode: 200, rawPayload: png, headers: { 'content-type': 'image/png' } });
+  await r.patch('/api/outlet', { settings: { color: '#271343' } });
+  expect((await r.get(`/api/q/${r.slug}`)).body).toMatchObject({ logo, color: '#271343' });
+  await r.del('/api/images/logo');
+  expect((await r.get(`/api/q/${r.slug}`)).body.logo).toBeNull();
+  expect((await picture()).statusCode).toBe(404);
+});

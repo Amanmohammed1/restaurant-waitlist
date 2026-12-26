@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { minPartyFor, shapeFor } from '../../shared/layout.ts';
 import { DEFAULT_SETTINGS, type Floor, type Party, type Table } from '../../shared/types.ts';
 import type { Db, Tx } from './db.ts';
+import { loadBrand } from './images.ts';
 import { insertParty } from './store.ts';
 import { blankParty } from './waitlist.ts';
 
@@ -110,6 +111,7 @@ export async function createDemo(db: Db, { name = 'Demo Restaurant', color }: { 
   const outletId = await db.transaction(tx => createOutlet(tx, name, { isDemo: true }));
   await db.tenant(outletId, async tx => {
     if (color) await tx.query(`update outlets set settings = settings || jsonb_build_object('color', $2::text) where id = $1`, [outletId, color]);
+    await loadBrand(tx, outletId, slugify(name));
     await fillDemo(tx, outletId);
   });
   return outletId;

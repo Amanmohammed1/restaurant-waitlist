@@ -48,7 +48,7 @@ Backup: `docker compose exec db pg_dump -U waitlist waitlist > backup.sql`
 ## Show it to a restaurant
 
 1. Open `/demo?name=Their Name&color=1f5135` on a tablet, with their name and their colour as a hex code. This starts a demo restaurant in the middle of a busy evening.
-2. Check the colour in **Setup > Restaurant**.
+2. Add their logo and a cover photo in **Setup > Restaurant**. To have both in the demo from the start, put `logo.png` and `cover.jpg` in `data/brands/their-name/` before you open the link.
 3. Press the QR button at the top. Let them scan it and join with their own phone.
 4. On the tablet, tap their name, then **Choose a table**, a green table, and **Notify**. Their phone changes at once.
 5. Tap **Send WhatsApp** in the message at the bottom. WhatsApp opens with the text ready.

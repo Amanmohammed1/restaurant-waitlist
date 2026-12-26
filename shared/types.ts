@@ -66,8 +66,14 @@ export interface Party {
 export const MESSAGE_KINDS = ['joined', 'nearly', 'ready', 'reminder'] as const;
 export type MessageKind = (typeof MESSAGE_KINDS)[number];
 
+export const IMAGE_KINDS = ['logo', 'cover'] as const;
+export type ImageKind = (typeof IMAGE_KINDS)[number];
+
 export interface Settings {
   color: string;
+  /** Versions of the uploaded pictures. */
+  logo: string | null;
+  cover: string | null;
   holdMinutes: number;
   maxDelays: number;
   /** After this many skips a party goes first for any table that fits. */
@@ -112,9 +118,20 @@ export interface HostState extends Floor {
   messages: Record<string, Message>;
 }
 
+/** How a restaurant looks to its guests. The pictures are addresses. */
+export interface Brand {
+  name: string;
+  slug: string;
+  color: string;
+  logo: string | null;
+  cover: string | null;
+}
+export const imageUrl = (o: Pick<Outlet, 'slug' | 'settings'>, kind: ImageKind) =>
+  o.settings[kind] && `/api/images/${o.slug}/${kind}?v=${o.settings[kind]}`;
+
 export interface GuestView {
   now: number;
-  outlet: { name: string; slug: string; color: string };
+  outlet: Brand;
   party: Pick<
     Party,
     'name' | 'size' | 'status' | 'joinedAt' | 'notBefore' | 'comingBack' | 'holdUntil' | 'onWay' | 'tableLabel'
@@ -124,10 +141,7 @@ export interface GuestView {
   delaysLeft: number;
 }
 
-export interface JoinInfo {
-  name: string;
-  slug: string;
-  color: string;
+export interface JoinInfo extends Brand {
   countryCode: string;
   open: boolean;
   maxParty: number;
@@ -137,6 +151,8 @@ export interface JoinInfo {
 
 export const DEFAULT_SETTINGS: Settings = {
   color: '#1f5135',
+  logo: null,
+  cover: null,
   holdMinutes: 10,
   maxDelays: 2,
   skipLimit: 3,

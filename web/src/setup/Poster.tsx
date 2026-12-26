@@ -1,4 +1,5 @@
 import { Copy, Printer } from 'lucide-react';
+import { imageUrl } from '../../../shared/types.ts';
 import { copy, onColor } from '../lib.ts';
 import { useQr, useStaff } from '../staff.tsx';
 import { Button, Loading, useToast } from '../ui.tsx';
@@ -9,11 +10,12 @@ export function Poster() {
   const toast = useToast();
   if (!qr) return <Loading />;
   const { color } = state.outlet.settings;
+  const logo = imageUrl(state.outlet, 'logo');
   return (
     <div className="poster-page">
       <div className="poster" style={{ background: color, color: onColor(color) }}>
         <div>
-          <strong>{state.outlet.name}</strong>
+          {logo ? <img src={logo} alt={state.outlet.name} /> : <strong>{state.outlet.name}</strong>}
           <p>Scan to join<br />the waitlist</p>
           <div className="qr" dangerouslySetInnerHTML={{ __html: qr.svg }} />
           <span>We tell you when your table is ready.</span>

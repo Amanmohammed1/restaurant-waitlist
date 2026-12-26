@@ -7,12 +7,13 @@ import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import QRCode from 'qrcode';
 import { buildFloor, footprint } from '../../shared/layout.ts';
-import { MESSAGE_KINDS, type Floor, type Role, type Settings } from '../../shared/types.ts';
+import { IMAGE_KINDS, type ImageKind, MESSAGE_KINDS, type Floor, type Role, type Settings } from '../../shared/types.ts';
 import { config } from './config.ts';
 import { adminKey, checkPassword, encrypt, hashPassword, newToken, same, sha256, validSignature } from './crypto.ts';
 import type { Db } from './db.ts';
 import { AppError, notFound } from './errors.ts';
 import { guestView, joinInfo } from './guest.ts';
+import { saveImage } from './images.ts';
 import { hostState, Live } from './live.ts';
 import { publicUrl, rememberOrigin } from './messages.ts';
 import { createDemo, createOutlet, fillDemo, saveFloor } from './outlets.ts';
@@ -383,6 +384,20 @@ export async function buildApp(db: Db, { webDir = resolve('dist/web') } = {}) {
     },
   );
 
+  const imageKind = { type: 'object', properties: { kind: { enum: IMAGE_KINDS } } };
+  app.put<{ Params: { kind: ImageKind }; Body: { data: string } }>(
+    '/api/images/:kind',
+    { ...manager, bodyLimit: 2 * 1024 * 1024, schema: { ...body({ data: str(1_900_000, 1) }), params: imageKind } },
+    async req => {
+      await act(req, w => saveImage(w.tx, w.outlet.id, req.params.kind, Buffer.from(req.body.data, 'base64')));
+      return { ok: true };
+    },
+  );
+  app.delete<{ Params: { kind: ImageKind } }>('/api/images/:kind', { ...manager, schema: { params: imageKind } }, async req => {
+    await act(req, w => saveImage(w.tx, w.outlet.id, req.params.kind, null));
+    return { ok: true };
+  });
+
   app.get('/api/qr', host, async req => {
     const outlet = await db.tenant(req.session.outletId, tx => loadOutlet(tx, req.session.outletId));
     const url = `${publicUrl()}/q/${outlet.slug}`;
@@ -474,6 +489,13 @@ export async function buildApp(db: Db, { webDir = resolve('dist/web') } = {}) {
   app.get<{ Params: { slug: string } }>('/api/q/:slug', async req => {
     const { id } = await outletBySlug(req.params.slug);
     return db.tenant(id, async tx => joinInfo(await loadWorld(tx, id)));
+  });
+
+  app.get<{ Params: { slug: string; kind: ImageKind } }>('/api/images/:slug/:kind', { schema: { params: imageKind } }, async (req, reply) => {
+    const { id } = await outletBySlug(req.params.slug);
+    const [image] = await db.tenant(id, tx => tx.query('select type, data from images where outlet_id = $1 and kind = $2', [id, req.params.kind]));
+    if (!image) throw notFound('This picture');
+    return reply.type(image.type).header('cache-control', 'public, max-age=31536000, immutable').send(Buffer.from(image.data));
   });
 
   app.post<{ Params: { slug: string }; Body: waitlist.NewParty }>(

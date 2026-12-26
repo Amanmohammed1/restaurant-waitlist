@@ -2,7 +2,7 @@
 import { BarChart3, LayoutGrid, ListOrdered, Plus, QrCode, Settings2, WifiOff } from 'lucide-react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import type { HostState } from '../../shared/types.ts';
+import { type HostState, imageUrl } from '../../shared/types.ts';
 import { api, useLive, useMedia } from './lib.ts';
 import { Button, IconButton, Loading, Sheet, type ToastAction, useToast } from './ui.tsx';
 
@@ -68,6 +68,7 @@ export function Shell({ children, onAdd, className = '' }: { children: ReactNode
   const [path] = useLocation();
   const phone = useMedia('(max-width: 759px)');
   const [qr, setQr] = useState(false);
+  const logo = imageUrl(state.outlet, 'logo');
   const pages = [
     { to: '/host', label: 'Waitlist', icon: ListOrdered, on: path === '/host' },
     ...(phone ? [{ to: '/tables', label: 'Tables', icon: LayoutGrid, on: path === '/tables' }] : []),
@@ -77,7 +78,7 @@ export function Shell({ children, onAdd, className = '' }: { children: ReactNode
   return (
     <div className={`shell ${className}`}>
       <header className="topbar">
-        <strong className="brand">{state.outlet.name}</strong>
+        {logo ? <img className="brand-logo" src={logo} alt={state.outlet.name} /> : <strong className="brand">{state.outlet.name}</strong>}
         <nav aria-label="Pages">
           {pages.map(p => (
             <Link key={p.to} href={p.to} aria-current={p.on ? 'page' : undefined}><p.icon size={21} /><span>{p.label}</span></Link>
