@@ -47,10 +47,10 @@ Backup: `docker compose exec db pg_dump -U waitlist waitlist > backup.sql`
 
 ## Show it to a restaurant
 
-1. Open the site on a tablet and press **Try the demo**. Each demo is its own restaurant in the middle of a busy evening.
-2. In **Setup > Restaurant**, type their name and pick their colour.
+1. Open `/demo?name=Their Name&color=1f5135` on a tablet, with their name and their colour as a hex code. This starts a demo restaurant in the middle of a busy evening.
+2. Check the colour in **Setup > Restaurant**.
 3. Press the QR button at the top. Let them scan it and join with their own phone.
-4. On the tablet, tap the table button in their row. Their phone changes at once.
+4. On the tablet, tap their name, then **Choose a table**, a green table, and **Notify**. Their phone changes at once.
 5. Tap **Send WhatsApp** in the message at the bottom. WhatsApp opens with the text ready.
 6. In **Setup > Floor plan**, move and add a few tables to match their room.
 

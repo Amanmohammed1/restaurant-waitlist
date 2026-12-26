@@ -174,9 +174,10 @@ export async function buildApp(db: Db, { webDir = resolve('dist/web') } = {}) {
     return { password };
   });
 
-  app.post('/api/demo', { config: limit(20, 60) }, async (req, reply) => {
+  const hexColor = { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' };
+  app.post<{ Body: { name?: string; color?: string } }>('/api/demo', { config: limit(20, 60), schema: body({ name: str(60, 1), color: hexColor }, []) }, async (req, reply) => {
     if (!config.allowDemo) throw new AppError(403, 'The demo is not available on this server.');
-    await signIn(req, reply, { outletId: await createDemo(db), role: 'manager' });
+    await signIn(req, reply, { outletId: await createDemo(db, req.body), role: 'manager' });
     return { ok: true };
   });
 
@@ -351,7 +352,7 @@ export async function buildApp(db: Db, { webDir = resolve('dist/web') } = {}) {
           settings: {
             type: 'object', additionalProperties: false,
             properties: {
-              color: { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' }, holdMinutes: int(3, 60), maxDelays: int(0, 5), skipLimit: int(1, 10),
+              color: hexColor, holdMinutes: int(3, 60), maxDelays: int(0, 5), skipLimit: int(1, 10),
               dining: list(int(10, 300), 4, 4), selfJoin: bool, maxOnlineParty: int(1, 40),
               messages: {
                 type: 'object', additionalProperties: false,

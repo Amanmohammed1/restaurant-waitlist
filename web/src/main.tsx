@@ -12,6 +12,7 @@ const welcome = () => import('./pages/Welcome.tsx');
 const Welcome = lazy(() => welcome().then(m => ({ default: m.Welcome })));
 const Login = lazy(() => welcome().then(m => ({ default: m.Login })));
 const Pair = lazy(() => welcome().then(m => ({ default: m.Pair })));
+const Demo = lazy(() => welcome().then(m => ({ default: m.Demo })));
 const Start = lazy(() => welcome().then(m => ({ default: m.Start })));
 
 createRoot(document.getElementById('root')!).render(
@@ -25,6 +26,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/login" component={Login} />
           <Route path="/pair" component={Pair} />
           <Route path="/start" component={Start} />
+          <Route path="/demo" component={Demo} />
           <Route component={Staff} />
         </Switch>
       </Suspense>

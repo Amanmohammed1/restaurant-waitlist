@@ -258,6 +258,9 @@ it('opens a demo with a busy evening and no real phone numbers', async () => {
   expect(s.parties.every(p => p.phone === null)).toBe(true);
   expect((await b.put('/api/whatsapp', { phoneId: '1234567', token: 'EAAG-secret-token-value', language: 'en' })).status).toBe(403);
   expect((await b.post('/api/demo/reset')).status).toBe(200);
+  const named = ctx.browser();
+  await named.post('/api/demo', { name: 'Pista House', color: '#0f4c5c' });
+  expect((await named.get('/api/state')).body.outlet).toMatchObject({ name: 'Pista House', slug: 'pista-house', isDemo: true, settings: { color: '#0f4c5c', holdMinutes: 10 } });
 });
 
 it('pushes changes to open screens within a moment', async () => {

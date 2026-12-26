@@ -1,12 +1,12 @@
 /** The pages before sign-in. */
 import { ArrowLeft } from 'lucide-react';
-import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { buildFloor, footprint, shapeFor } from '../../../shared/layout.ts';
 import type { Area, Table } from '../../../shared/types.ts';
 import { FloorPlan, TableShape } from '../floor.tsx';
 import { api, APP_NAME, newId } from '../lib.ts';
-import { Button, Field, Stepper } from '../ui.tsx';
+import { Button, Field, Loading, Stepper } from '../ui.tsx';
 
 interface Config { signup: boolean; demo: boolean; signedIn: boolean }
 function useConfig() {
@@ -60,6 +60,20 @@ export function Welcome() {
       </main>
     </div>
   );
+}
+
+/** A link that opens a demo with a restaurant's own name and colour: /demo?name=Pista House&color=1f5135 */
+export function Demo() {
+  const { error, send } = useSend();
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    const q = new URLSearchParams(location.search);
+    const color = `#${(q.get('color') ?? '').replace('#', '')}`;
+    send('/demo', { ...(q.get('name')?.trim() && { name: q.get('name')!.trim().slice(0, 60) }), ...(/^#[0-9a-f]{6}$/i.test(color) && { color }) }, '/host');
+  }, []);
+  return error ? <Small title="The demo did not open">{error}</Small> : <Loading />;
 }
 
 function Small({ title, children, back = '/' }: { title: string; children: ReactNode; back?: string }) {

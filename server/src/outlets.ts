@@ -106,8 +106,11 @@ export async function fillDemo(tx: Tx, outletId: string) {
   }
 }
 
-export async function createDemo(db: Db): Promise<string> {
-  const outletId = await db.transaction(tx => createOutlet(tx, 'Demo Restaurant', { isDemo: true }));
-  await db.tenant(outletId, tx => fillDemo(tx, outletId));
+export async function createDemo(db: Db, { name = 'Demo Restaurant', color }: { name?: string; color?: string } = {}): Promise<string> {
+  const outletId = await db.transaction(tx => createOutlet(tx, name, { isDemo: true }));
+  await db.tenant(outletId, async tx => {
+    if (color) await tx.query(`update outlets set settings = settings || jsonb_build_object('color', $2::text) where id = $1`, [outletId, color]);
+    await fillDemo(tx, outletId);
+  });
   return outletId;
 }
